@@ -64,7 +64,7 @@ self.addEventListener('fetch', (event) => {
     const cache = await caches.open(CACHE_NAME)
     const cachedResponse = await cache.match(route.mock)
     if (cachedResponse) {
-      return cachedResponse
+      return createRouteResponse(cachedResponse, route.status)
     }
 
     const response = await fetch(route.mock)
@@ -73,9 +73,18 @@ self.addEventListener('fetch', (event) => {
     }
 
     await cache.put(route.mock, response.clone())
-    return response
+    return createRouteResponse(response, route.status)
   })())
 })
+
+function createRouteResponse(response, status = 200) {
+  const body = [204, 205, 304].includes(status) ? null : response.body
+  return new Response(body, {
+    status,
+    statusText: response.statusText,
+    headers: response.headers
+  })
+}
 
 function isApiRequest(pathname) {
   return pathname === API_PATH || pathname.startsWith(`${API_PATH}/`)
@@ -121,9 +130,14 @@ async function readConfig(response) {
       typeof route.url !== 'string' ||
       !route.url.startsWith('/') ||
       typeof route.mock !== 'string' ||
-      !route.mock.startsWith('/mocks/')
+      !route.mock.startsWith('/mocks/') ||
+      (route.status !== undefined && (
+        !Number.isInteger(route.status) ||
+        route.status < 200 ||
+        route.status > 599
+      ))
     ) {
-      throw new Error('Each offline mock route must define a method, an absolute URL path, and a mock path under /mocks/.')
+      throw new Error('Each offline mock route must define a method, an absolute URL path, and a mock path under /mocks/, with an optional HTTP status between 200 and 599.')
     }
   }
 

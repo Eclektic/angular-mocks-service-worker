@@ -62,13 +62,14 @@ provideOfflineMocks({
     {
       "method": "GET",
       "url": "/bff/api/example",
-      "mock": "/mocks/example.json"
+      "mock": "/mocks/example.json",
+      "status": 201
     }
   ]
 }
 ```
 
-The worker matches the HTTP method and URL path; query parameters are ignored. Configured routes return their fixture. Other requests under `apiPath` return `404` instead of the Angular SPA fallback. Requests to other paths continue to the network.
+The worker matches the HTTP method and URL path; query parameters are ignored. Configured routes return their fixture with the configured HTTP `status` (optional, defaults to `200`). Other requests under `apiPath` without a configured mock return `404` instead of the Angular SPA fallback. Requests to other paths continue to the network.
 
 Service workers require a secure context (HTTPS, or localhost) and can only intercept requests to the app's own origin. The first page load installs the worker; reload once if it has not taken control yet.
 

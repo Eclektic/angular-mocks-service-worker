@@ -58,13 +58,14 @@ Create `public/mocks/service-worker.config.json` and put fixture files under `pu
     {
       "method": "GET",
       "url": "/api/example",
-      "mock": "/mocks/example.json"
+      "mock": "/mocks/example.json",
+      "status": 201
     }
   ]
 }
 ```
 
-The worker matches the HTTP method and URL path; query parameters are ignored. Configured routes return their fixture. Other requests under `apiPath` return `404`; requests to other paths continue to the network.
+The worker matches the HTTP method and URL path; query parameters are ignored. Configured routes return their fixture with the configured HTTP `status` (optional, defaults to `200`). Other requests under `apiPath` without a configured mock return `404`; requests to other paths continue to the network.
 
 ## Configuration
 
