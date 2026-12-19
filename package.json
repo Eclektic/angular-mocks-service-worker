@@ -6,6 +6,7 @@
     "start": "ng serve",
     "build": "ng build angular-mocks-service-worker",
     "pack:lib": "npm pack ./dist/angular-mocks-service-worker",
+    "stage:publish": "npm run build && npm stage publish ./dist/angular-mocks-service-worker",
     "watch": "ng build --watch --configuration development",
     "test": "ng test"
   },
@@ -22,7 +23,7 @@
     ]
   },
   "private": true,
-  "packageManager": "npm@10.9.2",
+  "packageManager": "npm@11.21.3",
   "dependencies": {
     "@angular/common": "^21.1.0",
     "@angular/compiler": "^21.1.0",
