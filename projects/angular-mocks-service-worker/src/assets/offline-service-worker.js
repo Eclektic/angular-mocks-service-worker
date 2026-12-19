@@ -1,6 +1,8 @@
 const CACHE_NAME = 'angular-offline-mocks-v1'
 const CACHE_PREFIX = 'angular-offline-mocks-'
-const CONFIG_URL = new URL(self.location.href).searchParams.get('config') || '/mocks/service-worker.config.json'
+const SCRIPT_URL = new URL(self.location.href)
+const CONFIG_URL = SCRIPT_URL.searchParams.get('config') || '/mocks/service-worker.config.json'
+const API_PATH = SCRIPT_URL.searchParams.get('apiPath') || '/api'
 let configPromise
 
 self.addEventListener('install', (event) => {
@@ -46,7 +48,7 @@ self.addEventListener('fetch', (event) => {
       candidate.url === requestUrl.pathname
     )
 
-    if (!route && (requestUrl.pathname === '/api' || requestUrl.pathname.startsWith('/api/'))) {
+    if (!route && isApiRequest(requestUrl.pathname)) {
       return new Response(JSON.stringify({
         error: `No offline mock configured for ${requestUrl.pathname}`
       }), {
@@ -74,6 +76,10 @@ self.addEventListener('fetch', (event) => {
     return response
   })())
 })
+
+function isApiRequest(pathname) {
+  return pathname === API_PATH || pathname.startsWith(`${API_PATH}/`)
+}
 
 async function getConfig() {
   if (!configPromise) {

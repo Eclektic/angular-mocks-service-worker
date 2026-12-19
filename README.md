@@ -55,8 +55,11 @@ Keep the application's existing `assets` entries when adding the worker entry.
 ```ts
 provideOfflineMocks({
   enabled: !environment.production,
+  apiPath: '/bff/api',
 })
 ```
+
+`apiPath` is the same-origin path prefix intercepted by the service worker. It defaults to `/api`; use the same value in the dev-server proxy configuration.
 
 3. Create `public/mocks/service-worker.config.json` and place JSON fixtures under `public/mocks`:
 
@@ -65,20 +68,28 @@ provideOfflineMocks({
   "routes": [
     {
       "method": "GET",
-      "url": "/api/example",
+      "url": "/bff/api/example",
       "mock": "/mocks/example.json"
     }
   ]
 }
 ```
 
-The worker matches the HTTP method and URL path; query parameters are ignored. Configured routes return their fixture. Other `/api` requests return `404` instead of the Angular SPA fallback. Requests to other paths continue to the network.
+The worker matches the HTTP method and URL path; query parameters are ignored. Configured routes return their fixture. Other requests under `apiPath` return `404` instead of the Angular SPA fallback. Requests to other paths continue to the network.
 
 Service workers require a secure context (HTTPS, or localhost) and can only intercept requests to the app's own origin. The first page load installs the worker; reload once if it has not taken control yet.
 
 The provider accepts optional `workerUrl`, `configUrl` and `scope` settings. By default, the worker is `/offline-service-worker.js`, the config is `/mocks/service-worker.config.json`, and the scope is `/`.
 
-The included Angular CLI dev-server proxy config only applies when using the default `ng serve` Vite-based builder and deliberately returns `404` for `/api` paths. If the application has a backend, replace or adapt that proxy config to forward API requests to it; this default is intended for mock-only development.
+The included Angular CLI dev-server proxy config only applies when using the default `ng serve` Vite-based builder. By default, it deliberately returns `404` for `/api` paths. Set `OFFLINE_MOCKS_API_PATH` to the same path configured as `apiPath` if it differs from `/api`. To forward requests to a backend instead, set `OFFLINE_MOCKS_API_URL` to the backend's absolute HTTP(S) origin before starting the dev server; the proxy forwards the configured path unchanged:
+
+```powershell
+$env:OFFLINE_MOCKS_API_PATH = '/bff/api'
+$env:OFFLINE_MOCKS_API_URL = 'https://api.example.com'
+npm start
+```
+
+`OFFLINE_MOCKS_API_PATH` must be a root-relative path other than `/`, without a query or fragment (for example, `/bff` or `/bff/api`). `OFFLINE_MOCKS_API_URL` must be an origin without a path (for example, `https://api.example.com` or `http://localhost:3000`). The URL setting belongs to the dev-server proxy, not `provideOfflineMocks`: service workers can only intercept same-origin requests, so keep application API calls under the configured same-origin path for them to be mockable.
 
 ## Build and publish
 
