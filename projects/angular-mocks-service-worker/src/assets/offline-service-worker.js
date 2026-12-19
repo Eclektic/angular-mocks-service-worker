@@ -111,7 +111,14 @@ async function getConfig() {
     })()
   }
 
-  return configPromise
+  const currentConfigPromise = configPromise
+  try {
+    return await currentConfigPromise
+  } finally {
+    if (configPromise === currentConfigPromise) {
+      configPromise = undefined
+    }
+  }
 }
 
 async function readConfig(response) {
