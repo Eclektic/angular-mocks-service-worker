@@ -1,0 +1,20 @@
+{
+  "name": "@eclektic/angular-mocks-service-worker",
+  "version": "0.1.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Eclektic/angular-mocks-service-worker.git",
+    "directory": "projects/angular-mocks-service-worker"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "peerDependencies": {
+    "@angular/common": ">=21.1.0 <22.0.0",
+    "@angular/core": ">=21.1.0 <22.0.0"
+  },
+  "dependencies": {
+    "tslib": "^2.3.0"
+  },
+  "sideEffects": false
+}
