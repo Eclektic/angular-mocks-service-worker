@@ -7,7 +7,7 @@
     "directory": "projects/angular-mocks-service-worker"
   },
   "publishConfig": {
-    "registry": "https://npm.pkg.github.com"
+    "registry": "https://registry.npmjs.org"
   },
   "peerDependencies": {
     "@angular/common": ">=21.1.0 <22.0.0",

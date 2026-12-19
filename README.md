@@ -4,14 +4,7 @@ Angular provider and static service worker for routing same-origin API requests 
 
 ## Install
 
-The package is published to GitHub Packages. Configure npm to use that registry for the `@eclektic` scope and authenticate with a token that has `read:packages`:
-
-```ini
-@eclektic:registry=https://npm.pkg.github.com
-//npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
-```
-
-Then install the package:
+The package is published to the public npm registry. No registry configuration or authentication is needed to install it:
 
 ```sh
 npm install @eclektic/angular-mocks-service-worker
@@ -81,7 +74,7 @@ Service workers require a secure context (HTTPS, or localhost) and can only inte
 
 The provider accepts optional `workerUrl`, `configUrl` and `scope` settings. By default, the worker is `/offline-service-worker.js`, the config is `/mocks/service-worker.config.json`, and the scope is `/`.
 
-The included Angular CLI dev-server proxy config only applies when using the default `ng serve` Vite-based builder. By default, it deliberately returns `404` for `/api` paths. Set `OFFLINE_MOCKS_API_PATH` to the same path configured as `apiPath` if it differs from `/api`. To forward requests to a backend instead, set `OFFLINE_MOCKS_API_URL` to the backend's absolute HTTP(S) origin before starting the dev server; the proxy forwards the configured path unchanged:
+The included Angular CLI dev-server proxy config only applies when using the default `ng serve` Vite-based builder. Its API path defaults to `/api` and deliberately returns `404` when no backend target is configured. Set `OFFLINE_MOCKS_API_PATH` to the same path configured as `apiPath` if it differs from `/api`. To forward requests to a backend instead, set `OFFLINE_MOCKS_API_URL` to the backend's absolute HTTP(S) origin before starting the dev server; the proxy forwards the configured path unchanged:
 
 ```powershell
 $env:OFFLINE_MOCKS_API_PATH = '/bff/api'
@@ -91,13 +84,3 @@ npm start
 
 `OFFLINE_MOCKS_API_PATH` must be a root-relative path other than `/`, without a query or fragment (for example, `/bff` or `/bff/api`). `OFFLINE_MOCKS_API_URL` must be an origin without a path (for example, `https://api.example.com` or `http://localhost:3000`). The URL setting belongs to the dev-server proxy, not `provideOfflineMocks`: service workers can only intercept same-origin requests, so keep application API calls under the configured same-origin path for them to be mockable.
 
-## Build and publish
-
-```sh
-npm install
-npm run build
-cd dist/angular-mocks-service-worker
-npm publish
-```
-
-The package publishes to GitHub Packages as `@eclektic/angular-mocks-service-worker`.
