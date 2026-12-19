@@ -8,10 +8,24 @@ import {
 
 export interface OfflineMocksOptions {
   enabled: boolean
+  config?: OfflineMocksConfig
   apiPath?: string
   workerUrl?: string
   configUrl?: string
   scope?: string
+}
+
+export interface OfflineMocksConfig {
+  routes: readonly OfflineMockRoute[]
+}
+
+export type OfflineMockMethod = 'GET' | 'HEAD' | 'POST' | 'PUT' | 'DELETE' | 'OPTIONS' | 'PATCH'
+
+export interface OfflineMockRoute {
+  method: OfflineMockMethod
+  url: string
+  mock: string
+  status?: number
 }
 
 const DEFAULT_API_PATH = '/api'
@@ -37,11 +51,25 @@ export function provideOfflineMocks(options: OfflineMocksOptions): EnvironmentPr
       return
     }
 
-    void configureServiceWorker(options.enabled, apiPath, workerUrl, configUrl, scope).catch(
-      (error: unknown) => {
-        console.error('Unable to configure the offline mock service worker.', error)
-      },
+    const setup = configureServiceWorker(
+      options.enabled,
+      apiPath,
+      workerUrl,
+      configUrl,
+      scope,
+      options.config,
     )
+    if (options.config) {
+      return setup.catch((error: unknown) => {
+        console.error('Unable to configure the offline mock service worker.', error)
+        throw error
+      })
+    }
+
+    void setup.catch((error: unknown) => {
+      console.error('Unable to configure the offline mock service worker.', error)
+    })
+    return undefined
   })
 }
 
@@ -72,6 +100,7 @@ async function configureServiceWorker(
   workerUrl: string,
   configUrl: string,
   scope: string,
+  config?: OfflineMocksConfig,
 ): Promise<void> {
   const workerPath = new URL(workerUrl, location.origin).pathname
   const registrations = await navigator.serviceWorker.getRegistrations()
@@ -89,5 +118,73 @@ async function configureServiceWorker(
   const scriptUrl = new URL(workerUrl, location.origin)
   scriptUrl.searchParams.set('config', configUrl)
   scriptUrl.searchParams.set('apiPath', apiPath)
-  await navigator.serviceWorker.register(scriptUrl, { scope })
+  scriptUrl.searchParams.set('configSource', config ? 'provider' : 'url')
+  const updatedRegistration = await navigator.serviceWorker.register(scriptUrl, { scope })
+
+  if (config) {
+    const worker = await waitForActiveWorker(updatedRegistration)
+    await sendConfigToWorker(worker, config)
+  }
+}
+
+function waitForActiveWorker(registration: ServiceWorkerRegistration): Promise<ServiceWorker> {
+  const worker = registration.installing ?? registration.waiting ?? registration.active
+  if (!worker) {
+    return Promise.reject(new Error('The offline mock service worker did not start.'))
+  }
+
+  if (worker.state === 'activated') {
+    return Promise.resolve(worker)
+  }
+
+  return new Promise((resolve, reject) => {
+    const onStateChange = () => {
+      if (worker.state === 'activated') {
+        worker.removeEventListener('statechange', onStateChange)
+        resolve(worker)
+      } else if (worker.state === 'redundant') {
+        worker.removeEventListener('statechange', onStateChange)
+        reject(new Error('The offline mock service worker failed to activate.'))
+      }
+    }
+
+    worker.addEventListener('statechange', onStateChange)
+    onStateChange()
+  })
+}
+
+function sendConfigToWorker(worker: ServiceWorker, config: OfflineMocksConfig): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const channel = new MessageChannel()
+    const timeout = setTimeout(() => {
+      finish(new Error('Timed out while sending the offline mock config to the service worker.'))
+    }, 15000)
+
+    const finish = (error?: Error) => {
+      clearTimeout(timeout)
+      channel.port1.close()
+      if (error) {
+        reject(error)
+      } else {
+        resolve()
+      }
+    }
+
+    channel.port1.onmessage = (event: MessageEvent<{ success: boolean; error?: string }>) => {
+      if (event.data.success) {
+        finish()
+      } else {
+        finish(new Error(event.data.error ?? 'The service worker rejected the offline mock config.'))
+      }
+    }
+    channel.port1.onmessageerror = () => {
+      finish(new Error('Unable to read the offline mock config response from the service worker.'))
+    }
+
+    try {
+      worker.postMessage({ type: 'offline-mocks:configure', config }, [channel.port2])
+    } catch (error) {
+      finish(error instanceof Error ? error : new Error(String(error)))
+    }
+  })
 }

@@ -3,23 +3,26 @@ const CACHE_PREFIX = 'angular-offline-mocks-'
 const SCRIPT_URL = new URL(self.location.href)
 const CONFIG_URL = SCRIPT_URL.searchParams.get('config') || '/mocks/service-worker.config.json'
 const API_PATH = SCRIPT_URL.searchParams.get('apiPath') || '/api'
+const CONFIG_SOURCE = SCRIPT_URL.searchParams.get('configSource') || 'url'
 let configPromise
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
-    const configResponse = await fetch(CONFIG_URL, { cache: 'no-store' })
-    const config = await readConfig(configResponse.clone())
-    const cache = await caches.open(CACHE_NAME)
+    if (CONFIG_SOURCE !== 'provider') {
+      const configResponse = await fetch(CONFIG_URL, { cache: 'no-store' })
+      const config = await readConfig(configResponse.clone())
+      const cache = await caches.open(CACHE_NAME)
 
-    await cache.put(CONFIG_URL, configResponse)
-    await Promise.all(config.routes.map(async (route) => {
-      const response = await fetch(route.mock, { cache: 'no-store' })
-      if (!response.ok) {
-        throw new Error(`Unable to cache mock ${route.mock}: ${response.status}`)
-      }
+      await cache.put(CONFIG_URL, configResponse)
+      await Promise.all(config.routes.map(async (route) => {
+        const response = await fetch(route.mock, { cache: 'no-store' })
+        if (!response.ok) {
+          throw new Error(`Unable to cache mock ${route.mock}: ${response.status}`)
+        }
 
-      await cache.put(route.mock, response)
-    }))
+        await cache.put(route.mock, response)
+      }))
+    }
 
     await self.skipWaiting()
   })())
@@ -32,6 +35,25 @@ self.addEventListener('activate', (event) => {
       .filter((cacheName) => cacheName.startsWith(CACHE_PREFIX) && cacheName !== CACHE_NAME)
       .map((cacheName) => caches.delete(cacheName)))
     await self.clients.claim()
+  })())
+})
+
+self.addEventListener('message', (event) => {
+  if (event.data?.type !== 'offline-mocks:configure') {
+    return
+  }
+
+  event.waitUntil((async () => {
+    const replyPort = event.ports[0]
+    try {
+      await configureFromClient(event.data.config)
+      replyPort?.postMessage({ success: true })
+    } catch (error) {
+      replyPort?.postMessage({
+        success: false,
+        error: error instanceof Error ? error.message : String(error)
+      })
+    }
   })())
 })
 
@@ -90,10 +112,41 @@ function isApiRequest(pathname) {
   return pathname === API_PATH || pathname.startsWith(`${API_PATH}/`)
 }
 
+async function configureFromClient(value) {
+  const config = validateConfig(value)
+  const cache = await caches.open(CACHE_NAME)
+
+  await Promise.all(config.routes.map(async (route) => {
+    if (await cache.match(route.mock)) {
+      return
+    }
+
+    const response = await fetch(route.mock, { cache: 'no-store' })
+    if (!response.ok) {
+      throw new Error(`Unable to cache mock ${route.mock}: ${response.status}`)
+    }
+
+    await cache.put(route.mock, response)
+  }))
+
+  await cache.put(CONFIG_URL, new Response(JSON.stringify(config), {
+    headers: { 'Content-Type': 'application/json' }
+  }))
+}
+
 async function getConfig() {
   if (!configPromise) {
     configPromise = (async () => {
       const cache = await caches.open(CACHE_NAME)
+
+      if (CONFIG_SOURCE === 'provider') {
+        const cachedResponse = await cache.match(CONFIG_URL)
+        if (!cachedResponse) {
+          throw new Error('No offline mock config was provided to the service worker.')
+        }
+
+        return readConfig(cachedResponse)
+      }
 
       try {
         const response = await fetch(CONFIG_URL, { cache: 'no-store' })
@@ -126,7 +179,10 @@ async function readConfig(response) {
     throw new Error(`Unable to load offline mock config: ${response.status}`)
   }
 
-  const config = await response.json()
+  return validateConfig(await response.json())
+}
+
+function validateConfig(config) {
   if (!config || !Array.isArray(config.routes)) {
     throw new Error('Offline mock config must contain a routes array.')
   }

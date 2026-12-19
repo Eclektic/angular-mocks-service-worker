@@ -43,33 +43,45 @@ npm install @eclektic/angular-mocks-service-worker
 
 Keep the application's existing `assets` entries when adding the worker entry.
 
-2. Add the provider to the application configuration. Enable it only in development:
+2. Create a typed route config, for example `src/app/mocks/service-worker.config.ts`:
 
 ```ts
+import type {
+  OfflineMockRoute,
+  OfflineMocksConfig,
+} from '@eclektic/angular-mocks-service-worker'
+
+const userRoutes = [
+  {
+    method: 'GET',
+    url: '/bff/api/users',
+    mock: '/mocks/users.json',
+    status: 201,
+  },
+] satisfies readonly OfflineMockRoute[]
+
+export const offlineMocksConfig = {
+  routes: [...userRoutes],
+} satisfies OfflineMocksConfig
+```
+
+3. Add the provider to the application configuration and enable it only in development:
+
+```ts
+import { offlineMocksConfig } from './mocks/service-worker.config'
+
 provideOfflineMocks({
   enabled: !environment.production,
   apiPath: '/bff/api',
+  config: offlineMocksConfig,
 })
 ```
 
+`OfflineMocksConfig` and `OfflineMockRoute` provide typing and editor completion. Feature-specific route arrays can be composed with spreads. The provider sends the config to the worker; no JSON generation step is needed. Routes match the HTTP method and URL path; query parameters are ignored. A configured route returns its fixture with the optional `status` (defaults to `200`). Unconfigured requests under `apiPath` return `404`; requests to other paths continue to the network.
+
+Existing applications can continue serving `public/mocks/service-worker.config.json`: omit the provider's `config` option and use `configUrl` if the JSON is at a non-default path.
+
 `apiPath` is the same-origin path prefix intercepted by the service worker. It defaults to `/api`; use the same value in the dev-server proxy configuration.
-
-3. Create `public/mocks/service-worker.config.json` and place JSON fixtures under `public/mocks`:
-
-```json
-{
-  "routes": [
-    {
-      "method": "GET",
-      "url": "/bff/api/example",
-      "mock": "/mocks/example.json",
-      "status": 201
-    }
-  ]
-}
-```
-
-The worker matches the HTTP method and URL path; query parameters are ignored. Configured routes return their fixture with the configured HTTP `status` (optional, defaults to `200`). Other requests under `apiPath` without a configured mock return `404` instead of the Angular SPA fallback. Requests to other paths continue to the network.
 
 Service workers require a secure context (HTTPS, or localhost) and can only intercept requests to the app's own origin. The first page load installs the worker; reload once if it has not taken control yet.
 

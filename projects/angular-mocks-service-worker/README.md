@@ -41,31 +41,43 @@ Copy the service worker and the optional Angular CLI proxy config from the packa
 
 Keep your existing `assets` entries. The proxy config is for the default Angular CLI Vite-based `ng serve` builder.
 
+Create a typed route config, for example `src/app/mocks/service-worker.config.ts`:
+
+```ts
+import type {
+  OfflineMockRoute,
+  OfflineMocksConfig,
+} from '@eclektic/angular-mocks-service-worker'
+
+const userRoutes = [
+  {
+    method: 'GET',
+    url: '/api/users',
+    mock: '/mocks/users.json',
+    status: 201,
+  },
+] satisfies readonly OfflineMockRoute[]
+
+export const offlineMocksConfig = {
+  routes: [...userRoutes],
+} satisfies OfflineMocksConfig
+```
+
 Register the provider in your application configuration and enable it only during development:
 
 ```ts
+import { offlineMocksConfig } from './mocks/service-worker.config'
+
 provideOfflineMocks({
   enabled: !environment.production,
   apiPath: '/api',
+  config: offlineMocksConfig,
 })
 ```
 
-Create `public/mocks/service-worker.config.json` and put fixture files under `public/mocks`:
+`OfflineMocksConfig` and `OfflineMockRoute` provide typing and editor completion. Feature-specific route arrays can be composed with spreads. The provider sends the config to the worker; no JSON generation step is needed. Routes match the HTTP method and URL path; query parameters are ignored. A configured route returns its fixture with the optional `status` (defaults to `200`). Unconfigured requests under `apiPath` return `404`; requests to other paths continue to the network.
 
-```json
-{
-  "routes": [
-    {
-      "method": "GET",
-      "url": "/api/example",
-      "mock": "/mocks/example.json",
-      "status": 201
-    }
-  ]
-}
-```
-
-The worker matches the HTTP method and URL path; query parameters are ignored. Configured routes return their fixture with the configured HTTP `status` (optional, defaults to `200`). Other requests under `apiPath` without a configured mock return `404`; requests to other paths continue to the network.
+Existing applications can continue serving `public/mocks/service-worker.config.json`: omit the provider's `config` option and use `configUrl` if the JSON is at a non-default path.
 
 ## Configuration
 
