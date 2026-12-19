@@ -1,4 +1,4 @@
-const CACHE_NAME = 'angular-offline-mocks-v1'
+const CACHE_NAME = 'angular-offline-mocks-v2'
 const CACHE_PREFIX = 'angular-offline-mocks-'
 const SCRIPT_URL = new URL(self.location.href)
 const CONFIG_URL = SCRIPT_URL.searchParams.get('config') || '/mocks/service-worker.config.json'
@@ -10,18 +10,10 @@ self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     if (CONFIG_SOURCE !== 'provider') {
       const configResponse = await fetch(CONFIG_URL, { cache: 'no-store' })
-      const config = await readConfig(configResponse.clone())
+      await readConfig(configResponse.clone())
       const cache = await caches.open(CACHE_NAME)
 
       await cache.put(CONFIG_URL, configResponse)
-      await Promise.all(config.routes.map(async (route) => {
-        const response = await fetch(route.mock, { cache: 'no-store' })
-        if (!response.ok) {
-          throw new Error(`Unable to cache mock ${route.mock}: ${response.status}`)
-        }
-
-        await cache.put(route.mock, response)
-      }))
     }
 
     await self.skipWaiting()
@@ -83,18 +75,11 @@ self.addEventListener('fetch', (event) => {
       return fetch(event.request)
     }
 
-    const cache = await caches.open(CACHE_NAME)
-    const cachedResponse = await cache.match(route.mock)
-    if (cachedResponse) {
-      return createRouteResponse(cachedResponse, route.status)
-    }
-
-    const response = await fetch(route.mock)
+    const response = await fetch(route.mock, { cache: 'no-store' })
     if (!response.ok) {
       throw new Error(`Unable to load mock ${route.mock}: ${response.status}`)
     }
 
-    await cache.put(route.mock, response.clone())
     return createRouteResponse(response, route.status)
   })())
 })
@@ -115,19 +100,6 @@ function isApiRequest(pathname) {
 async function configureFromClient(value) {
   const config = validateConfig(value)
   const cache = await caches.open(CACHE_NAME)
-
-  await Promise.all(config.routes.map(async (route) => {
-    if (await cache.match(route.mock)) {
-      return
-    }
-
-    const response = await fetch(route.mock, { cache: 'no-store' })
-    if (!response.ok) {
-      throw new Error(`Unable to cache mock ${route.mock}: ${response.status}`)
-    }
-
-    await cache.put(route.mock, response)
-  }))
 
   await cache.put(CONFIG_URL, new Response(JSON.stringify(config), {
     headers: { 'Content-Type': 'application/json' }
