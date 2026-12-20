@@ -9,6 +9,7 @@
     ]
   },
   "include": [
+    "test-support/**/*.d.ts",
     "src/**/*.d.ts",
     "src/**/*.spec.ts"
   ]
