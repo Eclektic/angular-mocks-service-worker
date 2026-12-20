@@ -75,6 +75,20 @@ self.addEventListener('fetch', (event) => {
       return fetch(event.request)
     }
 
+    if (typeof route.mock !== 'string') {
+      const body = [204, 205, 304].includes(route.status ?? 200)
+        ? null
+        : JSON.stringify(route.mock)
+      if (body === undefined) {
+        throw new Error(`Unable to serialize mock for ${route.method} ${route.url}.`)
+      }
+
+      return new Response(body, {
+        status: route.status ?? 200,
+        headers: { 'Content-Type': 'application/json' }
+      })
+    }
+
     const response = await fetch(route.mock, { cache: 'no-store' })
     if (!response.ok) {
       throw new Error(`Unable to load mock ${route.mock}: ${response.status}`)
@@ -164,15 +178,16 @@ function validateConfig(config) {
       typeof route.method !== 'string' ||
       typeof route.url !== 'string' ||
       !route.url.startsWith('/') ||
-      typeof route.mock !== 'string' ||
-      !route.mock.startsWith('/mocks/') ||
+      (typeof route.mock === 'string'
+        ? !route.mock.startsWith('/mocks/')
+        : typeof route.mock !== 'object' || route.mock === null) ||
       (route.status !== undefined && (
         !Number.isInteger(route.status) ||
         route.status < 200 ||
         route.status > 599
       ))
     ) {
-      throw new Error('Each offline mock route must define a method, an absolute URL path, and a mock path under /mocks/, with an optional HTTP status between 200 and 599.')
+      throw new Error('Each offline mock route must define a method, an absolute URL path, and either a mock path under /mocks/ or an object mock, with an optional HTTP status between 200 and 599.')
     }
   }
 

@@ -24,7 +24,7 @@ export type OfflineMockMethod = 'GET' | 'HEAD' | 'POST' | 'PUT' | 'DELETE' | 'OP
 export interface OfflineMockRoute {
   method: OfflineMockMethod
   url: string
-  mock: string
+  mock: string | object
   status?: number
 }
 

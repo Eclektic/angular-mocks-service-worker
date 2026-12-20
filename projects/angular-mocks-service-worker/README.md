@@ -53,7 +53,7 @@ const userRoutes = [
   {
     method: 'GET',
     url: '/api/users',
-    mock: '/mocks/users.json',
+    mock: { id: 1, name: 'Ada Lovelace' },
     status: 201,
   },
 ] satisfies readonly OfflineMockRoute[]
@@ -75,7 +75,7 @@ provideOfflineMocks({
 })
 ```
 
-`OfflineMocksConfig` and `OfflineMockRoute` provide typing and editor completion. Feature-specific route arrays can be composed with spreads. The provider sends the config to the worker; no JSON generation step is needed. Routes match the HTTP method and URL path; query parameters are ignored. A configured route returns its fixture with the optional `status` (defaults to `200`). Fixtures are fetched fresh for each request, so edits are reflected immediately during development. Unconfigured requests under `apiPath` return `404`; requests to other paths continue to the network.
+`OfflineMocksConfig` and `OfflineMockRoute` provide typing and editor completion. Feature-specific route arrays can be composed with spreads. Set `mock` to an object to define a typed inline response; the worker serializes it as JSON. Or set it to a path under `/mocks/` to load a JSON fixture file. The provider sends the config to the worker; no JSON generation step is needed. Routes match the HTTP method and URL path; query parameters are ignored. A configured route returns its mock with the optional `status` (defaults to `200`). Fixture files are fetched fresh for each request, so edits are reflected immediately during development. Unconfigured requests under `apiPath` return `404`; requests to other paths continue to the network.
 
 Existing applications can continue serving `public/mocks/service-worker.config.json`: omit the provider's `config` option and use `configUrl` if the JSON is at a non-default path.
 
