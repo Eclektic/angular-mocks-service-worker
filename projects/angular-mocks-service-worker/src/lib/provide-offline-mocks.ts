@@ -105,8 +105,10 @@ async function configureServiceWorker(
   config?: OfflineMocksConfig,
 ): Promise<void> {
   const workerPath = new URL(workerUrl, location.origin).pathname
+  const scopeUrl = new URL(scope, document.baseURI).href
   const registrations = await navigator.serviceWorker.getRegistrations()
   const registration = registrations.find((candidate) =>
+    candidate.scope === scopeUrl &&
     [candidate.active, candidate.waiting, candidate.installing]
       .filter((worker) => worker !== null)
       .some((worker) => new URL(worker.scriptURL).pathname === workerPath),
