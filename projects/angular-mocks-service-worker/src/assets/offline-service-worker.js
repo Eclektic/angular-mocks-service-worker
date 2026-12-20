@@ -1,5 +1,5 @@
-const CACHE_NAME = 'angular-offline-mocks-v2'
-const CACHE_PREFIX = 'angular-offline-mocks-'
+const CACHE_PREFIX = `angular-offline-mocks-${encodeURIComponent(self.registration.scope)}-`
+const CACHE_NAME = `${CACHE_PREFIX}v3`
 const SCRIPT_URL = new URL(self.location.href)
 const CONFIG_URL = SCRIPT_URL.searchParams.get('config') || '/mocks/service-worker.config.json'
 const API_PATH = SCRIPT_URL.searchParams.get('apiPath') || '/api'

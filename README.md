@@ -85,7 +85,7 @@ Existing applications can continue serving `public/mocks/service-worker.config.j
 
 Service workers require a secure context (HTTPS, or localhost) and can only intercept requests to the app's own origin. The first page load installs the worker; reload once if it has not taken control yet.
 
-The provider accepts optional `workerUrl`, `configUrl` and `scope` settings. By default, the worker is `/offline-service-worker.js`, the config is `/mocks/service-worker.config.json`, and the scope is `/`.
+The provider accepts optional `workerUrl`, `configUrl` and `scope` settings. By default, the worker is `/offline-service-worker.js`, the config is `/mocks/service-worker.config.json`, and the scope is `/`. Each scope uses a separate cache, so registrations with different scopes do not overwrite each other's configuration or cached config response.
 
 The included Angular CLI dev-server proxy config only applies when using the default `ng serve` Vite-based builder. Its API path defaults to `/api` and deliberately returns `404` when no backend target is configured. Set `OFFLINE_MOCKS_API_PATH` to the same path configured as `apiPath` if it differs from `/api`. To forward requests to a backend instead, set `OFFLINE_MOCKS_API_URL` to the backend's absolute HTTP(S) origin before starting the dev server; the proxy forwards the configured path unchanged:
 
