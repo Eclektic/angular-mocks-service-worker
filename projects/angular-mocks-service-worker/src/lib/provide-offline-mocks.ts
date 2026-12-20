@@ -31,6 +31,7 @@ export interface OfflineMockRoute {
 const DEFAULT_API_PATH = '/api'
 const DEFAULT_WORKER_URL = '/offline-service-worker.js'
 const DEFAULT_CONFIG_URL = '/mocks/service-worker.config.json'
+const USER_MESSAGE_PREFIX = 'ngMock: '
 
 export function provideOfflineMocks(options: OfflineMocksOptions): EnvironmentProviders {
   const apiPath = normalizeApiPath(options.apiPath ?? DEFAULT_API_PATH)
@@ -45,7 +46,7 @@ export function provideOfflineMocks(options: OfflineMocksOptions): EnvironmentPr
 
     if (!('serviceWorker' in navigator)) {
       if (options.enabled) {
-        console.error(new Error('Offline mocks require browser support for service workers.'))
+        console.error(createUserError('Offline mocks require browser support for service workers.'))
       }
 
       return
@@ -61,13 +62,14 @@ export function provideOfflineMocks(options: OfflineMocksOptions): EnvironmentPr
     )
     if (options.config) {
       return setup.catch((error: unknown) => {
-        console.error('Unable to configure the offline mock service worker.', error)
-        throw error
+        const userError = prefixError(error)
+        console.error(`${USER_MESSAGE_PREFIX}Unable to configure the offline mock service worker.`, userError)
+        throw userError
       })
     }
 
     void setup.catch((error: unknown) => {
-      console.error('Unable to configure the offline mock service worker.', error)
+      console.error(`${USER_MESSAGE_PREFIX}Unable to configure the offline mock service worker.`, prefixError(error))
     })
     return undefined
   })
@@ -81,14 +83,14 @@ function normalizeApiPath(apiPath: string): string {
     apiPath.includes('#') ||
     apiPath.includes('\\')
   ) {
-    throw new Error('apiPath must be an absolute URL path without a query or fragment.')
+    throw createUserError('apiPath must be an absolute URL path without a query or fragment.')
   }
 
   const parsedPath = new URL(apiPath, 'https://offline-mocks.invalid')
   const normalizedPath = parsedPath.pathname.replace(/\/+$/, '')
 
   if (parsedPath.origin !== 'https://offline-mocks.invalid' || !normalizedPath) {
-    throw new Error('apiPath must be an absolute URL path other than /.')
+    throw createUserError('apiPath must be an absolute URL path other than /.')
   }
 
   return normalizedPath
@@ -130,7 +132,7 @@ async function configureServiceWorker(
 function waitForActiveWorker(registration: ServiceWorkerRegistration): Promise<ServiceWorker> {
   const worker = registration.installing ?? registration.waiting ?? registration.active
   if (!worker) {
-    return Promise.reject(new Error('The offline mock service worker did not start.'))
+    return Promise.reject(createUserError('The offline mock service worker did not start.'))
   }
 
   if (worker.state === 'activated') {
@@ -144,7 +146,7 @@ function waitForActiveWorker(registration: ServiceWorkerRegistration): Promise<S
         resolve(worker)
       } else if (worker.state === 'redundant') {
         worker.removeEventListener('statechange', onStateChange)
-        reject(new Error('The offline mock service worker failed to activate.'))
+        reject(createUserError('The offline mock service worker failed to activate.'))
       }
     }
 
@@ -157,7 +159,7 @@ function sendConfigToWorker(worker: ServiceWorker, config: OfflineMocksConfig): 
   return new Promise((resolve, reject) => {
     const channel = new MessageChannel()
     const timeout = setTimeout(() => {
-      finish(new Error('Timed out while sending the offline mock config to the service worker.'))
+      finish(createUserError('Timed out while sending the offline mock config to the service worker.'))
     }, 15000)
 
     const finish = (error?: Error) => {
@@ -174,17 +176,28 @@ function sendConfigToWorker(worker: ServiceWorker, config: OfflineMocksConfig): 
       if (event.data.success) {
         finish()
       } else {
-        finish(new Error(event.data.error ?? 'The service worker rejected the offline mock config.'))
+        finish(createUserError(event.data.error ?? 'The service worker rejected the offline mock config.'))
       }
     }
     channel.port1.onmessageerror = () => {
-      finish(new Error('Unable to read the offline mock config response from the service worker.'))
+      finish(createUserError('Unable to read the offline mock config response from the service worker.'))
     }
 
     try {
       worker.postMessage({ type: 'offline-mocks:configure', config }, [channel.port2])
     } catch (error) {
-      finish(error instanceof Error ? error : new Error(String(error)))
+      finish(prefixError(error))
     }
   })
+}
+
+function createUserError(message: string): Error {
+  return new Error(
+    message.startsWith(USER_MESSAGE_PREFIX) ? message : `${USER_MESSAGE_PREFIX}${message}`,
+  )
+}
+
+function prefixError(error: unknown): Error {
+  const message = error instanceof Error ? error.message : String(error)
+  return message.startsWith(USER_MESSAGE_PREFIX) ? new Error(message) : createUserError(message)
 }

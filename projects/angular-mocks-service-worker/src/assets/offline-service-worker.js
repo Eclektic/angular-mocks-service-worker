@@ -4,6 +4,7 @@ const SCRIPT_URL = new URL(self.location.href)
 const CONFIG_URL = SCRIPT_URL.searchParams.get('config') || '/mocks/service-worker.config.json'
 const API_PATH = SCRIPT_URL.searchParams.get('apiPath') || '/api'
 const CONFIG_SOURCE = SCRIPT_URL.searchParams.get('configSource') || 'url'
+const USER_MESSAGE_PREFIX = 'ngMock: '
 let configPromise
 
 self.addEventListener('install', (event) => {
@@ -43,7 +44,7 @@ self.addEventListener('message', (event) => {
     } catch (error) {
       replyPort?.postMessage({
         success: false,
-        error: error instanceof Error ? error.message : String(error)
+        error: prefixMessage(error instanceof Error ? error.message : String(error))
       })
     }
   })())
@@ -64,7 +65,7 @@ self.addEventListener('fetch', (event) => {
 
     if (!route && isApiRequest(requestUrl.pathname)) {
       return new Response(JSON.stringify({
-        error: `No offline mock configured for ${requestUrl.pathname}`
+        error: `${USER_MESSAGE_PREFIX}No offline mock configured for ${requestUrl.pathname}`
       }), {
         status: 404,
         headers: { 'Content-Type': 'application/json' }
@@ -80,7 +81,7 @@ self.addEventListener('fetch', (event) => {
         ? null
         : JSON.stringify(route.mock)
       if (body === undefined) {
-        throw new Error(`Unable to serialize mock for ${route.method} ${route.url}.`)
+        throw createUserError(`Unable to serialize mock for ${route.method} ${route.url}.`)
       }
 
       return new Response(body, {
@@ -91,7 +92,7 @@ self.addEventListener('fetch', (event) => {
 
     const response = await fetch(route.mock, { cache: 'no-store' })
     if (!response.ok) {
-      throw new Error(`Unable to load mock ${route.mock}: ${response.status}`)
+      throw createUserError(`Unable to load mock ${route.mock}: ${response.status}`)
     }
 
     return createRouteResponse(response, route.status)
@@ -128,7 +129,7 @@ async function getConfig() {
       if (CONFIG_SOURCE === 'provider') {
         const cachedResponse = await cache.match(CONFIG_URL)
         if (!cachedResponse) {
-          throw new Error('No offline mock config was provided to the service worker.')
+          throw createUserError('No offline mock config was provided to the service worker.')
         }
 
         return readConfig(cachedResponse)
@@ -162,7 +163,7 @@ async function getConfig() {
 
 async function readConfig(response) {
   if (!response.ok) {
-    throw new Error(`Unable to load offline mock config: ${response.status}`)
+    throw createUserError(`Unable to load offline mock config: ${response.status}`)
   }
 
   return validateConfig(await response.json())
@@ -170,7 +171,7 @@ async function readConfig(response) {
 
 function validateConfig(config) {
   if (!config || !Array.isArray(config.routes)) {
-    throw new Error('Offline mock config must contain a routes array.')
+    throw createUserError('Offline mock config must contain a routes array.')
   }
 
   for (const route of config.routes) {
@@ -187,9 +188,17 @@ function validateConfig(config) {
         route.status > 599
       ))
     ) {
-      throw new Error('Each offline mock route must define a method, an absolute URL path, and either a mock path under /mocks/ or an object mock, with an optional HTTP status between 200 and 599.')
+      throw createUserError('Each offline mock route must define a method, an absolute URL path, and either a mock path under /mocks/ or an object mock, with an optional HTTP status between 200 and 599.')
     }
   }
 
   return config
+}
+
+function createUserError(message) {
+  return new Error(`${USER_MESSAGE_PREFIX}${message}`)
+}
+
+function prefixMessage(message) {
+  return message.startsWith(USER_MESSAGE_PREFIX) ? message : `${USER_MESSAGE_PREFIX}${message}`
 }
