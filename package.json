@@ -4,7 +4,7 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
-    "build": "ng build angular-mocks-service-worker",
+    "build": "ng build angular-mocks-service-worker && node -e \"require('fs').copyFileSync('README.md', 'dist/angular-mocks-service-worker/README.md')\"",
     "pack:lib": "npm pack ./dist/angular-mocks-service-worker",
     "stage:publish": "npm run build && npm stage publish ./dist/angular-mocks-service-worker",
     "watch": "ng build --watch --configuration development",
