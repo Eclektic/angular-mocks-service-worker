@@ -38,7 +38,7 @@ yarn-error.log
 testem.log
 /typings
 __screenshots__/
-INSTRUCTIONS.md
+.github/copilot-instructions.md
 
 # System files
 .DS_Store
